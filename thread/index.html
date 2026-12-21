@@ -141,12 +141,12 @@
         <div class="list" id="theme-list"></div>
         <div class="note" id="theme-note"></div>
         <div class="tune" id="tune" hidden>
-          <div class="row"><span class="title">Tune blast</span><button id="tune-open">show</button></div>
+          <div class="row"><span class="title" id="tune-title">Tune</span><button id="tune-open">show</button></div>
           <div class="body" id="tune-body" hidden>
             <div id="tune-knobs"></div>
             <div class="acts">
-              <button id="tune-save" title="Write these values to luxpi/env/blast.yml">save</button>
-              <button id="tune-revert" title="Back to the values in blast.yml">revert</button>
+              <button id="tune-save" title="Write these values to luxpi/env/&lt;theme&gt;.yml">save</button>
+              <button id="tune-revert" title="Back to the saved values">revert</button>
               <button id="tune-defaults" title="Back to the values in the code">defaults</button>
             </div>
             <div class="note" id="tune-note"></div>
@@ -250,6 +250,7 @@
       let state = null;
       const show = (s) => {
         state = s; box.hidden = false; note.textContent = '';
+        if (s.theme !== tuneTheme) loadTune(s.theme);
         if (list.childElementCount !== s.themes.length) {
           list.innerHTML = '';
           for (const t of s.themes) {
@@ -270,16 +271,23 @@
       }).then((r) => r.json()).then(show, fail);
       lockBtn.onclick = () => state && choose(state.theme, !state.locked);
 
-      // The BLAST tuning sliders. A change makes the BLAST patterns again in luxpi (about a second);
-      // idle strands show it at once, the others from their next state. Save writes blast.yml.
+      // The tuning sliders of the theme that plays. A change makes the theme's patterns again in luxpi
+      // (a second or a few); idle strands show it at once, the others from their next state. Save
+      // writes luxpi/env/<theme>.yml.
       const tune = document.getElementById('tune'), body = document.getElementById('tune-body');
       const knobsEl = document.getElementById('tune-knobs'), tnote = document.getElementById('tune-note');
       const openBtn = document.getElementById('tune-open');
       openBtn.onclick = () => { body.hidden = !body.hidden; openBtn.textContent = body.hidden ? 'show' : 'hide'; };
       const fmt = (k, v) => k.kind === 'hue' ? v.toFixed(2) : (+v.toFixed(4)).toString();
-      let busy = false, pending = {};
+      let busy = false, pending = {}, tuneTheme = null;
+      const loadTune = (theme) => {
+        tuneTheme = theme; pending = {}; knobsEl.innerHTML = ''; tnote.textContent = '';
+        document.getElementById('tune-title').textContent = `Tune ${theme}`;
+        fetch(`${api}/tuning?theme=${theme}`).then((r) => r.json()).then(showTune, () => { tune.hidden = true; });
+      };
       const showTune = (t) => {
-        tune.hidden = false;
+        if (t.theme !== tuneTheme) return;  // an answer for the theme before
+        tune.hidden = !t.knobs || !t.knobs.length;
         if (!knobsEl.childElementCount) {
           let group = null;
           for (const k of t.knobs) {
@@ -316,15 +324,14 @@
         if (busy || !Object.keys(pending).length) return;
         busy = true; const values = pending; pending = {};
         tnote.textContent = 'drawing…';
-        try { showTune(await post('/tuning', { values })); } catch (e) { tnote.textContent = 'no answer from luxpi'; }
+        try { showTune(await post('/tuning', { theme: tuneTheme, values })); } catch (e) { tnote.textContent = 'no answer from luxpi'; }
         busy = false; send();
       };
-      document.getElementById('tune-save').onclick = () => post('/tuning/save').then((t) => { showTune(t); tnote.textContent = 'saved to luxpi/env/blast.yml'; });
-      document.getElementById('tune-revert').onclick = () => { tnote.textContent = 'drawing…'; post('/tuning/revert').then(showTune); };
-      document.getElementById('tune-defaults').onclick = () => fetch(`${api}/tuning`).then((r) => r.json()).then((t) => {
+      document.getElementById('tune-save').onclick = () => post(`/tuning/save?theme=${tuneTheme}`).then((t) => { showTune(t); tnote.textContent = `saved to luxpi/env/${tuneTheme}.yml`; });
+      document.getElementById('tune-revert').onclick = () => { tnote.textContent = 'drawing…'; post(`/tuning/revert?theme=${tuneTheme}`).then(showTune); };
+      document.getElementById('tune-defaults').onclick = () => fetch(`${api}/tuning?theme=${tuneTheme}`).then((r) => r.json()).then((t) => {
         for (const k of t.knobs) pending[k.name] = k.default; send();
       });
-      fetch(`${api}/tuning`).then((r) => r.json()).then(showTune, () => {});
       // Buttons keep focus after a click; give it back to the page so the pedestal keys still work.
       box.addEventListener('click', () => document.activeElement.blur());
       refresh(); setInterval(refresh, 2000);
