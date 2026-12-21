@@ -1615,6 +1615,8 @@ $("v-stand").addEventListener("click", cycleStand);
 addEventListener("keydown", (e) => {
   if (["INPUT", "SELECT", "TEXTAREA"].includes(e.target.tagName)) { if (e.key === "Escape" || e.key === "Enter") e.target.blur(); return; }
   const k = e.key.toLowerCase();
+  // A pedestal key is only a pedestal button, never a viewer shortcut.
+  if (ctlKeys[k] && document.body.classList.contains("ctl")) return;
   if (k === "n") { normalsOn = !normalsOn; applyMode(); }
   else if (k === "s") { simOn = !simOn; applyMode(); }
   else if (k === "b") { bloomOn = !bloomOn; applyMode(); }

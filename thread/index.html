@@ -92,6 +92,42 @@
       .viewer .overlay { flex-direction: column; align-items: flex-start; gap: 1rem; padding-bottom: 4.5rem; }
       .hint { display: none; }
     }
+    /* The theme picker. Shown only when ?ws= is a socket on this computer. */
+    .themes {
+      position: absolute; top: 3.2rem; right: 1rem; z-index: 5;
+      width: 13rem; padding: 0.7rem 0.8rem 0.8rem;
+      background: rgba(18, 20, 26, 0.88); border: 1px solid rgba(255, 255, 255, 0.1); border-radius: 10px;
+      font: 11px/1.3 system-ui, sans-serif; letter-spacing: 0.08em; text-transform: uppercase; color: #9aa0a8;
+    }
+    .themes[hidden] { display: none; }
+    .themes .row { display: flex; justify-content: space-between; align-items: center; margin-bottom: 0.5rem; }
+    .themes .title { color: #e8e8e8; }
+    .themes .list { display: grid; grid-template-columns: 1fr 1fr; gap: 0.3rem; }
+    .themes button {
+      font: inherit; letter-spacing: inherit; text-transform: inherit; color: #c8ccd2; cursor: pointer;
+      background: rgba(255, 255, 255, 0.04); border: 1px solid rgba(255, 255, 255, 0.12); border-radius: 6px;
+      padding: 0.35rem 0.3rem;
+    }
+    .themes button:hover { border-color: rgba(255, 255, 255, 0.35); }
+    .themes button.on { color: #0c0c0c; background: #e8e8e8; border-color: #e8e8e8; }
+    .themes .lock.on { color: #0c0c0c; background: #f2b84b; border-color: #f2b84b; }
+    .themes .note { margin-top: 0.5rem; text-transform: none; letter-spacing: 0; color: #6c727a; }
+    /* The BLAST tuning sliders, under the theme picker. */
+    .tune { margin-top: 0.7rem; border-top: 1px solid rgba(255, 255, 255, 0.1); padding-top: 0.6rem; }
+    .tune[hidden] { display: none; }
+    .tune .body { max-height: calc(100dvh - 16rem); overflow-y: auto; margin: 0 -0.3rem; padding: 0 0.3rem; }
+    .tune .body[hidden] { display: none; }
+    .tune .grp { margin: 0.6rem 0 0.2rem; color: #e8e8e8; }
+    .tune label { display: block; margin: 0.35rem 0 0.1rem; text-transform: none; letter-spacing: 0; color: #9aa0a8; }
+    .tune label .v { float: right; color: #e8e8e8; font-variant-numeric: tabular-nums; }
+    .tune label.changed::before { content: "● "; color: #f2b84b; }
+    .tune input[type=range] { width: 100%; margin: 0; accent-color: #e8e8e8; }
+    .tune input.hue { -webkit-appearance: none; appearance: none; height: 8px; border-radius: 4px;
+      background: linear-gradient(to right, #f00, #ff0, #0f0, #0ff, #00f, #f0f, #f00); }
+    .tune input.hue::-webkit-slider-thumb { -webkit-appearance: none; width: 12px; height: 12px; border-radius: 50%;
+      background: #fff; border: 2px solid #0c0c0c; }
+    .tune .acts { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 0.3rem; margin-top: 0.6rem; }
+    .themes { width: 15rem; }
   </style>
 </head>
 <body>
@@ -99,6 +135,24 @@
   <main>
     <section class="viewer">
       <iframe id="viewer" title="thread — the piece, live" allow="fullscreen; xr-spatial-tracking"></iframe>
+      <!-- The theme picker, see the script at the end. -->
+      <div class="themes" id="themes" hidden>
+        <div class="row"><span class="title">Theme</span><button class="lock" id="theme-lock" title="Keep this theme: no win, idle time or secret code changes it">lock</button></div>
+        <div class="list" id="theme-list"></div>
+        <div class="note" id="theme-note"></div>
+        <div class="tune" id="tune" hidden>
+          <div class="row"><span class="title">Tune blast</span><button id="tune-open">show</button></div>
+          <div class="body" id="tune-body" hidden>
+            <div id="tune-knobs"></div>
+            <div class="acts">
+              <button id="tune-save" title="Write these values to luxpi/env/blast.yml">save</button>
+              <button id="tune-revert" title="Back to the values in blast.yml">revert</button>
+              <button id="tune-defaults" title="Back to the values in the code">defaults</button>
+            </div>
+            <div class="note" id="tune-note"></div>
+          </div>
+        </div>
+      </div>
       <div class="overlay">
         <div>
           <h1>thread</h1>
@@ -182,6 +236,99 @@
       frame.contentWindow?.postMessage({ voxeled: 'key', key: e.key, type: e.type }, '*');
     };
     addEventListener('keydown', forward); addEventListener('keyup', forward);
+
+    // Pick the theme that luxpi plays, and lock it. luxpi's API is on
+    // the same computer as the socket, port 8000 (or ?luxpi=http://host:port).
+    (() => {
+      const ws = PARAMS.get('ws');
+      let host = null;
+      try { host = ws && new URL(ws).hostname; } catch (e) {}
+      if (!['localhost', '127.0.0.1'].includes(host) && !PARAMS.has('luxpi')) return;
+      const api = PARAMS.get('luxpi') || `http://${host}:8000`;
+      const box = document.getElementById('themes'), list = document.getElementById('theme-list');
+      const lockBtn = document.getElementById('theme-lock'), note = document.getElementById('theme-note');
+      let state = null;
+      const show = (s) => {
+        state = s; box.hidden = false; note.textContent = '';
+        if (list.childElementCount !== s.themes.length) {
+          list.innerHTML = '';
+          for (const t of s.themes) {
+            const b = document.createElement('button');
+            b.textContent = t; b.dataset.theme = t;
+            b.onclick = () => choose(t, state.locked);
+            list.append(b);
+          }
+        }
+        for (const b of list.children) b.classList.toggle('on', b.dataset.theme === s.theme);
+        lockBtn.classList.toggle('on', s.locked);
+        lockBtn.textContent = s.locked ? 'locked' : 'lock';
+      };
+      const fail = () => { if (state) note.textContent = `no answer from luxpi at ${api}`; };
+      const refresh = () => fetch(`${api}/themes`).then((r) => r.json()).then(show, fail);
+      const choose = (theme, lock) => fetch(`${api}/theme`, {
+        method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ theme, lock }),
+      }).then((r) => r.json()).then(show, fail);
+      lockBtn.onclick = () => state && choose(state.theme, !state.locked);
+
+      // The BLAST tuning sliders. A change makes the BLAST patterns again in luxpi (about a second);
+      // idle strands show it at once, the others from their next state. Save writes blast.yml.
+      const tune = document.getElementById('tune'), body = document.getElementById('tune-body');
+      const knobsEl = document.getElementById('tune-knobs'), tnote = document.getElementById('tune-note');
+      const openBtn = document.getElementById('tune-open');
+      openBtn.onclick = () => { body.hidden = !body.hidden; openBtn.textContent = body.hidden ? 'show' : 'hide'; };
+      const fmt = (k, v) => k.kind === 'hue' ? v.toFixed(2) : (+v.toFixed(4)).toString();
+      let busy = false, pending = {};
+      const showTune = (t) => {
+        tune.hidden = false;
+        if (!knobsEl.childElementCount) {
+          let group = null;
+          for (const k of t.knobs) {
+            if (k.group !== group) {
+              group = k.group;
+              const g = document.createElement('div'); g.className = 'grp'; g.textContent = group; knobsEl.append(g);
+            }
+            const label = document.createElement('label'); label.id = `k-${k.name}`;
+            label.innerHTML = `${k.label}<span class="v"></span>`;
+            const input = document.createElement('input');
+            Object.assign(input, { type: 'range', min: k.low, max: k.high, step: k.step, value: k.value });
+            if (k.kind === 'hue') input.className = 'hue';
+            input.oninput = () => { label.querySelector('.v').textContent = fmt(k, +input.value); };
+            input.onchange = () => { pending[k.name] = +input.value; send(); };
+            input.dataset.name = k.name;
+            knobsEl.append(label, input);
+          }
+        }
+        for (const k of t.knobs) {
+          const label = document.getElementById(`k-${k.name}`), input = label.nextElementSibling;
+          if (!(k.name in pending)) input.value = k.value;
+          label.querySelector('.v').textContent = fmt(k, +input.value);
+          label.classList.toggle('changed', Math.abs(k.value - k.saved) > 1e-9);
+          label.title = `saved ${fmt(k, k.saved)} · default ${fmt(k, k.default)}`;
+        }
+        if (t.render_s != null && !busy) tnote.textContent = `drawn in ${t.render_s} s · ● = not saved`;
+      };
+      const post = (path, payload) => fetch(`${api}${path}`, {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: payload ? JSON.stringify(payload) : undefined,
+      }).then((r) => r.json());
+      // One change at a time: moves made while luxpi draws go together in the next one.
+      const send = async () => {
+        if (busy || !Object.keys(pending).length) return;
+        busy = true; const values = pending; pending = {};
+        tnote.textContent = 'drawing…';
+        try { showTune(await post('/tuning', { values })); } catch (e) { tnote.textContent = 'no answer from luxpi'; }
+        busy = false; send();
+      };
+      document.getElementById('tune-save').onclick = () => post('/tuning/save').then((t) => { showTune(t); tnote.textContent = 'saved to luxpi/env/blast.yml'; });
+      document.getElementById('tune-revert').onclick = () => { tnote.textContent = 'drawing…'; post('/tuning/revert').then(showTune); };
+      document.getElementById('tune-defaults').onclick = () => fetch(`${api}/tuning`).then((r) => r.json()).then((t) => {
+        for (const k of t.knobs) pending[k.name] = k.default; send();
+      });
+      fetch(`${api}/tuning`).then((r) => r.json()).then(showTune, () => {});
+      // Buttons keep focus after a click; give it back to the page so the pedestal keys still work.
+      box.addEventListener('click', () => document.activeElement.blur());
+      refresh(); setInterval(refresh, 2000);
+    })();
   </script>
 </body>
 </html>
