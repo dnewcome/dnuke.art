@@ -16,15 +16,88 @@ instances:
 
 # Live: the luxpi bridge (python -m luxpi.sim bridge, or the play server) over a WebSocket — raw
 # ArtDmx packets or 21,600-byte RGB frames, pedestal JSON both ways.
-#   universe u → strand u÷12 (X Y Z = the three tubes, W = the spine), string (u mod 12)÷4,
-#   quarter u mod 4 of 150 px; quarters 0-1 pedestal A's strip in order, 2-3 pedestal B's strip,
-#   each universe reversed within its 150 px (artnet_publisher.py).
+#   Each strip has two universes: the first has 170 px, the second the rest (thread repo,
+#   universe_mapping_2026.csv). The strips have 286 to 311 LEDs and the model has 300, so they are
+#   aligned at the centre: a longer strip loses the LEDs at its pedestal, a shorter one leaves dark ones.
 inputs:
   - name: bridge
     protocol: ws
     priority: 100
     timeoutMs: 800
-    map: { strings: 12, universesPerString: 4, perUniverse: 150, stripB: luxpi, groups: { size: 3, order: [0, 1, 2, 3] }, flip: false }
+    map:
+      segments:
+        # AX0
+        - { universe: 0, channel: 19, pixel: 0, count: 164, dir: 1 }
+        - { universe: 1, channel: 1, pixel: 164, count: 136, dir: 1 }
+        # BX0
+        - { universe: 2, channel: 1, pixel: 592, count: 170, dir: -1 }
+        - { universe: 3, channel: 1, pixel: 422, count: 123, dir: -1 }
+        # AX1
+        - { universe: 4, channel: 25, pixel: 600, count: 162, dir: 1 }
+        - { universe: 5, channel: 1, pixel: 762, count: 138, dir: 1 }
+        # BX1
+        - { universe: 6, channel: 1, pixel: 1192, count: 170, dir: -1 }
+        - { universe: 7, channel: 1, pixel: 1022, count: 123, dir: -1 }
+        # AX2
+        - { universe: 8, channel: 16, pixel: 1200, count: 165, dir: 1 }
+        - { universe: 9, channel: 1, pixel: 1365, count: 135, dir: 1 }
+        # BX2
+        - { universe: 10, channel: 1, pixel: 1792, count: 170, dir: -1 }
+        - { universe: 11, channel: 1, pixel: 1622, count: 123, dir: -1 }
+        # AY0
+        - { universe: 12, channel: 1, pixel: 1804, count: 170, dir: 1 }
+        - { universe: 13, channel: 1, pixel: 1974, count: 126, dir: 1 }
+        # BY0
+        - { universe: 14, channel: 31, pixel: 2399, count: 160, dir: -1 }
+        - { universe: 15, channel: 1, pixel: 2239, count: 140, dir: -1 }
+        # AY1
+        - { universe: 16, channel: 1, pixel: 2402, count: 170, dir: 1 }
+        - { universe: 17, channel: 1, pixel: 2572, count: 128, dir: 1 }
+        # BY1
+        - { universe: 18, channel: 31, pixel: 2999, count: 160, dir: -1 }
+        - { universe: 19, channel: 1, pixel: 2839, count: 140, dir: -1 }
+        # AY2
+        - { universe: 20, channel: 1, pixel: 3005, count: 170, dir: 1 }
+        - { universe: 21, channel: 1, pixel: 3175, count: 125, dir: 1 }
+        # BY2
+        - { universe: 22, channel: 34, pixel: 3599, count: 159, dir: -1 }
+        - { universe: 23, channel: 1, pixel: 3440, count: 141, dir: -1 }
+        # AZ0
+        - { universe: 24, channel: 1, pixel: 3604, count: 170, dir: 1 }
+        - { universe: 25, channel: 1, pixel: 3774, count: 126, dir: 1 }
+        # BZ0
+        - { universe: 26, channel: 1, pixel: 4196, count: 170, dir: -1 }
+        - { universe: 27, channel: 1, pixel: 4026, count: 127, dir: -1 }
+        # AZ1
+        - { universe: 28, channel: 1, pixel: 4202, count: 170, dir: 1 }
+        - { universe: 29, channel: 1, pixel: 4372, count: 128, dir: 1 }
+        # BZ1
+        - { universe: 30, channel: 1, pixel: 4797, count: 170, dir: -1 }
+        - { universe: 31, channel: 1, pixel: 4627, count: 128, dir: -1 }
+        # AZ2
+        - { universe: 32, channel: 1, pixel: 4804, count: 170, dir: 1 }
+        - { universe: 33, channel: 1, pixel: 4974, count: 126, dir: 1 }
+        # BZ2
+        - { universe: 34, channel: 1, pixel: 5397, count: 170, dir: -1 }
+        - { universe: 35, channel: 1, pixel: 5227, count: 128, dir: -1 }
+        # AW0
+        - { universe: 36, channel: 1, pixel: 5409, count: 170, dir: 1 }
+        - { universe: 37, channel: 1, pixel: 5579, count: 121, dir: 1 }
+        # BW0
+        - { universe: 38, channel: 1, pixel: 5988, count: 170, dir: -1 }
+        - { universe: 39, channel: 1, pixel: 5818, count: 119, dir: -1 }
+        # AW1
+        - { universe: 40, channel: 1, pixel: 6010, count: 170, dir: 1 }
+        - { universe: 41, channel: 1, pixel: 6180, count: 120, dir: 1 }
+        # BW1
+        - { universe: 42, channel: 1, pixel: 6588, count: 170, dir: -1 }
+        - { universe: 43, channel: 1, pixel: 6418, count: 119, dir: -1 }
+        # AW2
+        - { universe: 44, channel: 1, pixel: 6614, count: 170, dir: 1 }
+        - { universe: 45, channel: 1, pixel: 6784, count: 116, dir: 1 }
+        # BW2
+        - { universe: 46, channel: 1, pixel: 7188, count: 170, dir: -1 }
+        - { universe: 47, channel: 1, pixel: 7018, count: 119, dir: -1 }
 merge: { mode: priority, fallback: show, timeoutMs: 800 }
 
 # The pedestals: a press goes to the bridge as {"type":"button","podpi":"a","button":"x","pressed":true};
