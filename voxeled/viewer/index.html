@@ -124,6 +124,7 @@
   #ctl .tog { background: none; border: 0; padding: 2px 0 2px 10px; color: var(--ink); opacity: .6; font-size: 11px; letter-spacing: .1em; text-transform: uppercase; } #ctl .tog:hover { opacity: 1; }
   #ctl .tog::after { content: "▾"; margin-left: 6px; display: inline-block; transition: transform .15s; } #ctl.min .tog::after { transform: rotate(-90deg); }
   #ctl .row { display: flex; flex-wrap: wrap; gap: 14px 22px; align-items: flex-start; } #ctl.min .row { display: none; }
+  #ctl .opts { justify-content: flex-start; } #ctl .opts label { display: flex; align-items: center; gap: 6px; color: var(--dim); cursor: pointer; }
   #ctl.min { gap: 0; padding: 8px 12px; } #ctl.min .hd { gap: 8px; }
   #ctl .pan { display: flex; flex-direction: column; gap: 8px; } #ctl .pan > label { color: var(--dim); } #ctl .pan > label b { color: var(--ink); font-weight: 400; }
   #ctl .keys { display: flex; gap: 8px; }
@@ -1293,6 +1294,8 @@ setInterval(() => { if (api?.live?.wanted) renderLive(api.live); }, 250);
 // the piece's controls (layout `controls:`): button panels that speak JSON over the socket, and
 // the state the far end reports, shown next to them — Thread's pedestals + strand states
 let ctlKeys = {}, ctlButtons = {}, ctlStatus = null, ctlSleep = null;
+// pedestal keys that are also viewer shortcuts: those that no longer open their window (kept in this browser)
+const keysOff = new Set(); try { for (const k of localStorage.getItem("voxeled.keysOff") || "") keysOff.add(k); } catch {}
 let ctlMin = qs.get("controls") === "min" || narrow.matches; // folded: header only (a phone's default)
 function setCtlMin(min) { ctlMin = min; $("ctl").classList.toggle("min", min); const t = $("ctl").querySelector(".tog"); if (t) { t.textContent = min ? "show" : "hide"; t.setAttribute("aria-expanded", String(!min)); } console.log("VOXELED_CTL_PANEL", min ? "min" : "open"); }
 function buildControls(sc) {
@@ -1330,6 +1333,18 @@ function buildControls(sc) {
       row.appendChild(st); ctlStatus = { type: status.type, fields: status.fields, els: [...st.querySelectorAll("[data-f]")] };
     }
   });
+  const opts = document.createElement("div"); opts.className = "row opts"; el.appendChild(opts);
+  for (const [k, name] of [["e", "builder"], ["p", "project"]]) {
+    if (!ctlKeys[k]) continue;
+    const label = document.createElement("label"); label.innerHTML = `<input type="checkbox">disable ${name} window (${k})`;
+    const box = label.querySelector("input"); box.checked = keysOff.has(k);
+    box.addEventListener("change", () => {
+      if (box.checked) keysOff.add(k); else keysOff.delete(k);
+      try { localStorage.setItem("voxeled.keysOff", [...keysOff].join("")); } catch {}
+      box.blur(); // the pedestal keys do nothing while a checkbox has the focus
+    });
+    opts.appendChild(label);
+  }
   setCtlMin(ctlMin);
   showControls(!!api?.live?.wanted && qsOn("controls", true));
 }
@@ -1615,6 +1630,7 @@ $("v-stand").addEventListener("click", cycleStand);
 addEventListener("keydown", (e) => {
   if (["INPUT", "SELECT", "TEXTAREA"].includes(e.target.tagName)) { if (e.key === "Escape" || e.key === "Enter") e.target.blur(); return; }
   const k = e.key.toLowerCase();
+  if (keysOff.has(k) && document.body.classList.contains("ctl")) return;
   if (k === "n") { normalsOn = !normalsOn; applyMode(); }
   else if (k === "s") { simOn = !simOn; applyMode(); }
   else if (k === "b") { bloomOn = !bloomOn; applyMode(); }
